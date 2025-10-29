@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jobs - GPU Job Scheduler</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .filters {
+            background: #1e293b;
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .filter-group label {
+            font-size: 0.875rem;
+            color: #94a3b8;
+        }
+        .filter-group select,
+        .filter-group input {
+            padding: 0.5rem;
+            border-radius: 4px;
+            border: 1px solid #334155;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            border: none;
+            cursor: pointer;
+            font-size: 0.875rem;
+        }
+        .btn-primary { background: #3b82f6; color: white; }
+        .btn-success { background: #10b981; color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-warning { background: #f59e0b; color: white; }
+        .btn:hover { opacity: 0.9; }
+        .job-details {
+            background: #0f172a;
+            padding: 1rem;
+            border-radius: 4px;
+            margin-top: 0.5rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+        }
+        .job-row {
+            cursor: pointer;
+        }
+        .job-row:hover {
+            background: #1e293b;
+        }
+    </style>
+</head>
+<body>
+    <!-- Modern Header with Navigation -->
+    <header class="top-header">
+        <div class="header-container">
+            <div class="logo-section">
+                <div class="logo-icon">
+                    <i class="fas fa-microchip"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>GPU Scheduler</h1>
+                    <span class="subtitle">High-Performance Computing</span>
+                </div>
+            </div>
+            
+            <nav class="main-nav">
+                <a href="/" class="nav-link">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/jobs" class="nav-link active">
+                    <i class="fas fa-tasks"></i>
+                    <span>Jobs</span>
+                </a>
+                <a href="/gpus" class="nav-link">
+                    <i class="fas fa-server"></i>
+                    <span>GPUs</span>
+                </a>
+                <a href="/metrics" class="nav-link">
+                    <i class="fas fa-chart-bar"></i>
+                    <span>Metrics</span>
+                </a>
+            </nav>
+            
+            <!-- Header Actions -->
+            <div class="header-actions">
+                <button class="header-btn" title="Notifications">
+                    <i class="fas fa-bell"></i>
+                </button>
+                <button class="header-btn" title="Settings">
+                    <i class="fas fa-cog"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <main>
+            <section class="filters">
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="filter-status">
+                        <option value="">All</option>
+                        <option value="queued">Queued</option>
+                        <option value="running">Running</option>
+                        <option value="completed">Completed</option>
+                        <option value="failed">Failed</option>
+                        <option value="paused">Paused</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>User</label>
+                    <input type="text" id="filter-user" placeholder="Enter username">
+                </div>
+                <div class="filter-group">
+                    <label>Limit</label>
+                    <select id="filter-limit">
+                        <option value="10">10</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100" selected>100</option>
+                    </select>
+                </div>
+                <div class="filter-group" style="justify-content: flex-end;">
+                    <label>&nbsp;</label>
+                    <button class="btn btn-primary" onclick="loadJobs()">Apply Filters</button>
+                </div>
+            </section>
+
+            <section class="recent-jobs">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3>All Jobs</h3>
+                    <div class="action-buttons">
+                        <button class="btn btn-success" onclick="generateDemoJobs()">Generate Demo Jobs</button>
+                        <button class="btn btn-primary" onclick="loadJobs()">Refresh</button>
+                    </div>
+                </div>
+                
+                <table id="jobs-table">
+                    <thead>
+                        <tr>
+                            <th>Job ID</th>
+                            <th>User</th>
+                            <th>Command</th>
+                            <th>Status</th>
+                            <th>GPUs</th>
+                            <th>Priority</th>
+                            <th>Submitted</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="jobs-tbody">
+                        <tr><td colspan="8">Loading...</td></tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // Load jobs on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadJobs();
+            setInterval(loadJobs, 5000);  // Auto-refresh
+        });
+
+        // Load jobs with filters
+        async function loadJobs() {
+            const status = document.getElementById('filter-status').value;
+            const user = document.getElementById('filter-user').value;
+            const limit = document.getElementById('filter-limit').value;
+            
+            let url = `/api/jobs?limit=${limit}`;
+            if (status) url += `&status=${status}`;
+            if (user) url += `&user=${user}`;
+            // Add cache buster to force fresh data
+            url += `&_t=${Date.now()}`;
+            
+            try {
+                const response = await fetch(url, {
+                    cache: 'no-cache',
+                    headers: { 'Cache-Control': 'no-cache' }
+                });
+                const jobs = await response.json();
+                updateJobsTable(jobs);
+            } catch (error) {
+                console.error('Error loading jobs:', error);
+                document.getElementById('jobs-tbody').innerHTML = 
+                    '<tr><td colspan="8">Error loading jobs</td></tr>';
+            }
+        }
+
+        // Update jobs table
+        function updateJobsTable(jobs) {
+            const tbody = document.getElementById('jobs-tbody');
+            
+            if (!jobs || jobs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8">No jobs found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = jobs.map(job => `
+                <tr class="job-row" onclick="toggleJobDetails('${job.job_id}')">
+                    <td><code>${job.job_id.substring(0, 12)}</code></td>
+                    <td>${job.user}</td>
+                    <td title="${job.command}">${truncate(job.command, 40)}</td>
+                    <td><span class="status-badge status-${job.status}">${job.status.toUpperCase()}</span></td>
+                    <td>${job.gpu_count}</td>
+                    <td>${job.priority || 'N/A'}</td>
+                    <td>${formatDate(job.submit_time)}</td>
+                    <td onclick="event.stopPropagation()">
+                        ${getActionButtons(job)}
+                    </td>
+                </tr>
+                <tr id="details-${job.job_id}" style="display: none;">
+                    <td colspan="8">
+                        <div class="job-details">
+                            <strong>Full Job ID:</strong> ${job.job_id}<br>
+                            <strong>Full Command:</strong> ${job.command}<br>
+                            <strong>Estimated Duration:</strong> ${job.estimated_duration || 'N/A'}s<br>
+                            <strong>Started:</strong> ${formatDate(job.start_time) || 'Not started'}<br>
+                            <strong>Completed:</strong> ${formatDate(job.end_time) || 'Not completed'}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Get action buttons based on job status
+        function getActionButtons(job) {
+            const buttons = [];
+            const isWindows = navigator.platform.includes('Win');
+            
+            if (job.status === 'running') {
+                if (!isWindows) {
+                    buttons.push(`<button class="btn btn-warning" onclick="pauseJob('${job.job_id}')">Pause</button>`);
+                }
+                buttons.push(`<button class="btn btn-danger" onclick="cancelJob('${job.job_id}')">Delete</button>`);
+            } else if (job.status === 'paused') {
+                if (!isWindows) {
+                    buttons.push(`<button class="btn btn-success" onclick="resumeJob('${job.job_id}')">Resume</button>`);
+                }
+                buttons.push(`<button class="btn btn-danger" onclick="cancelJob('${job.job_id}')">Delete</button>`);
+            } else if (job.status === 'queued') {
+                buttons.push(`<button class="btn btn-danger" onclick="cancelJob('${job.job_id}')">Delete</button>`);
+            } else {
+                // For completed or failed jobs, show delete button
+                buttons.push(`<button class="btn btn-danger" onclick="cancelJob('${job.job_id}')">Delete</button>`);
+            }
+            
+            return buttons.join(' ');
+        }
+
+        // Toggle job details
+        function toggleJobDetails(jobId) {
+            const detailsRow = document.getElementById(`details-${jobId}`);
+            if (detailsRow.style.display === 'none') {
+                detailsRow.style.display = 'table-row';
+            } else {
+                detailsRow.style.display = 'none';
+            }
+        }
+
+        // Job control actions
+        async function pauseJob(jobId) {
+            try {
+                const response = await fetch(`/api/jobs/${jobId}/pause`, { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.error) {
+                    alert(`Error pausing job: ${result.error}\n\nNote: Pause/Resume is not supported on Windows systems.`);
+                } else {
+                    alert('Job paused successfully!');
+                    loadJobs();
+                }
+            } catch (error) {
+                console.error('Error pausing job:', error);
+                alert('Error pausing job. Pause/Resume is not supported on Windows.');
+            }
+        }
+
+        async function resumeJob(jobId) {
+            try {
+                const response = await fetch(`/api/jobs/${jobId}/resume`, { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.error) {
+                    alert(`Error resuming job: ${result.error}\n\nNote: Pause/Resume is not supported on Windows systems.`);
+                } else {
+                    alert('Job resumed successfully!');
+                    loadJobs();
+                }
+            } catch (error) {
+                console.error('Error resuming job:', error);
+                alert('Error resuming job. Pause/Resume is not supported on Windows.');
+            }
+        }
+
+        async function cancelJob(jobId) {
+            if (!confirm('Are you sure you want to DELETE this job? This action cannot be undone.')) return;
+            
+            try {
+                const response = await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+                const result = await response.json();
+                
+                if (result.error) {
+                    alert(`Error deleting job: ${result.error}`);
+                } else {
+                    // Remove the job from the table immediately
+                    const jobRow = document.querySelector(`tr[onclick*="${jobId}"]`);
+                    const detailsRow = document.getElementById(`details-${jobId}`);
+                    if (jobRow) jobRow.remove();
+                    if (detailsRow) detailsRow.remove();
+                    // Reload the full list to ensure consistency
+                    setTimeout(() => loadJobs(), 300);
+                }
+            } catch (error) {
+                console.error('Error deleting job:', error);
+                alert('Error deleting job. Please try again.');
+            }
+        }
+
+        // Generate demo jobs
+        async function generateDemoJobs() {
+            const count = prompt('How many demo jobs to generate?', '5');
+            if (!count) return;
+            
+            try {
+                const response = await fetch('/api/demo/generate-jobs', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ count: parseInt(count), auto_submit: true })
+                });
+                const result = await response.json();
+                alert(`Generated and submitted ${result.submitted} jobs!`);
+                loadJobs();
+            } catch (error) {
+                console.error('Error generating demo jobs:', error);
+                alert('Error generating demo jobs');
+            }
+        }
+
+        // Utility functions
+        function truncate(str, maxLength) {
+            return str && str.length > maxLength ? str.substring(0, maxLength) + '...' : str;
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return 'N/A';
+            const date = new Date(dateString);
+            return date.toLocaleString();
+        }
+    </script>
+    
+    <!-- Modern Footer -->
+    <footer class="main-footer">
+        <div class="footer-container">
+            <div class="footer-section">
+                <div class="footer-brand">
+                    <i class="fas fa-microchip"></i>
+                    <span>GPU Scheduler</span>
+                </div>
+                <p class="footer-desc">Enterprise-grade GPU resource management for high-performance computing workloads.</p>
+                <div class="footer-social">
+                    <a href="#" class="social-link"><i class="fab fa-github"></i></a>
+                    <a href="#" class="social-link"><i class="fab fa-linkedin"></i></a>
+                    <a href="#" class="social-link"><i class="fab fa-twitter"></i></a>
+                    <a href="#" class="social-link"><i class="fab fa-discord"></i></a>
+                </div>
+            </div>
+            
+            <div class="footer-section">
+                <h4>Product</h4>
+                <ul class="footer-links">
+                    <li><a href="/"><i class="fas fa-angle-right"></i> Dashboard</a></li>
+                    <li><a href="/jobs"><i class="fas fa-angle-right"></i> Job Management</a></li>
+                    <li><a href="/gpus"><i class="fas fa-angle-right"></i> GPU Resources</a></li>
+                    <li><a href="/metrics"><i class="fas fa-angle-right"></i> Analytics</a></li>
+                </ul>
+            </div>
+            
+            <div class="footer-section">
+                <h4>Resources</h4>
+                <ul class="footer-links">
+                    <li><a href="#"><i class="fas fa-angle-right"></i> Documentation</a></li>
+                    <li><a href="#"><i class="fas fa-angle-right"></i> API Reference</a></li>
+                    <li><a href="#"><i class="fas fa-angle-right"></i> Tutorials</a></li>
+                    <li><a href="#"><i class="fas fa-angle-right"></i> Support</a></li>
+                </ul>
+            </div>
+            
+            <div class="footer-section">
+                <h4>System Status</h4>
+                <div class="status-item">
+                    <span class="status-dot active"></span>
+                    <span>All Systems Operational</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-dot"></span>
+                    <span>Uptime: 99.9%</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-dot"></span>
+                    <span>Last Updated: <span id="footer-time">--:--</span></span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer-bottom">
+            <p>&copy; 2025 GPU Job Scheduler. Built with <i class="fas fa-heart" style="color: #ef4444;"></i> for High-Performance Computing</p>
+            <div class="footer-meta">
+                <span>Version 2.0.0</span>
+                <span>•</span>
+                <span>MIT License</span>
+                <span>•</span>
+                <span><a href="#">Privacy Policy</a></span>
+            </div>
+        </div>
+    </footer>
+    
+    <script>
+        function updateFooterTime() {
+            const now = new Date();
+            document.getElementById('footer-time').textContent = now.toLocaleTimeString();
+        }
+        updateFooterTime();
+        setInterval(updateFooterTime, 1000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+# GPU Job Scheduler - Requirements
+
+# Core Dependencies
+nvidia-ml-py>=12.535.0  # NVIDIA Management Library for GPU monitoring (replaces deprecated pynvml)
+psutil>=5.9.0           # Process and system monitoring
+pyyaml>=6.0             # Configuration file parsing
+click>=8.1.0            # CLI framework
+python-daemon>=3.0.0    # Daemonization support
+
+# Web Dashboard
+flask>=2.3.0            # Web framework
+flask-cors>=4.0.0       # CORS support for API
+flask-socketio>=5.3.0   # Real-time updates
+werkzeug>=2.3.0         # WSGI utilities
+
+# Database
+sqlalchemy>=2.0.0       # ORM for database
+alembic>=1.11.0         # Database migrations
+
+# Monitoring & Logging
+prometheus-client>=0.17.0  # Metrics export
+python-json-logger>=2.0.7  # Structured logging
+
+# ML Framework Support (Optional)
+torch>=2.0.0            # PyTorch checkpoint support
+tensorflow>=2.13.0      # TensorFlow checkpoint support
+
+# Development Dependencies
+pytest>=7.4.0           # Testing framework
+pytest-cov>=4.1.0       # Coverage reporting
+pytest-mock>=3.11.0     # Mocking for tests
+black>=23.7.0           # Code formatting
+flake8>=6.1.0           # Linting
+mypy>=1.5.0             # Type checking
+
+# Utilities
+numpy>=1.24.0
+pandas>=2.0.0
+plotly>=5.15.0          # Interactive plots for dashboard
+requests>=2.31.0        # HTTP client
+python-dateutil>=2.8.2  # Date/time utilities
+tabulate>=0.9.0         # Pretty table printing for CLI
+colorama>=0.4.6         # Colored terminal output
